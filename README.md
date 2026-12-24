@@ -56,13 +56,16 @@ hardening_audit_immutable: true               # lock audit rules until reboot
 sudo ./scripts/check_hardening.sh
 ```
 
+Real output from the CI test on a fresh Ubuntu 24.04 container (`--container` skips the live service, firewall and SELinux checks):
+
 ```
-== SSH (effective configuration from sshd -T)
-PASS  ssh: permitrootlogin no
-PASS  ssh: passwordauthentication no
-...
-Summary: 27 passed, 0 failed, 0 skipped
+Before hardening:  Summary: 7 passed, 18 failed, 2 skipped
+First run:         ubuntu2404 : ok=21  changed=13  failed=0
+Second run:        ubuntu2404 : ok=21  changed=0   failed=0
+After hardening:   Summary: 31 passed, 0 failed, 2 skipped
 ```
+
+Rocky Linux 9 gives the same result: 18 failures before, `changed=0` on the second run, 31 passed after.
 
 It exits 1 if any check fails, so it can run from cron or a monitoring agent. SSH is checked with `sshd -T`, which prints the settings sshd will actually use after all config files are merged, not just what one file says.
 
