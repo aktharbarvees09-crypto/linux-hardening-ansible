@@ -34,6 +34,19 @@ installed() {
 }
 not_installed() { ! installed "$1"; }
 
+# Small named checks, so each PASS/FAIL line reads clearly
+pass_max_days_ok() { local v; v=$(awk '/^PASS_MAX_DAYS/ {print $2}' /etc/login.defs); [ -n "$v" ] && [ "$v" -le 90 ]; }
+pwquality_minlen_ok() {
+  local v
+  v=$(cat /etc/security/pwquality.conf /etc/security/pwquality.conf.d/*.conf 2> /dev/null | awk -F= '/^minlen/ {gsub(/ /, "", $2); m = $2} END {print m}')
+  [ -n "$v" ] && [ "$v" -ge 14 ]
+}
+no_empty_passwords() { ! awk -F: '$2 == "" {found = 1} END {exit !found}' /etc/shadow; }
+root_only_uid0() { [ "$(awk -F: '$3 == 0 {print $1}' /etc/passwd)" = root ]; }
+shadow_mode_ok() { case "$(stat -c %a /etc/shadow)" in 0 | 600 | 640) return 0 ;; *) return 1 ;; esac; }
+audit_rules_loaded() { grep -Eq -- '-k identity|key=identity' <<< "$(auditctl -l 2> /dev/null)"; }
+ufw_active() { grep -q 'Status: active' <<< "$(ufw status 2> /dev/null)"; }
+
 echo "== SSH (effective configuration from sshd -T)"
 if command -v sshd > /dev/null && sshd_t=$(sshd -T 2> /dev/null); then
   for want in "permitrootlogin no" "passwordauthentication no" "permitemptypasswords no" \
@@ -65,17 +78,17 @@ for k in identity scope sshd time-change modules; do
   check "auditd rule: $k" grep -qs -- "-k $k" /etc/audit/rules.d/50-hardening.rules
 done
 if [ "$container" -eq 1 ]; then na "auditd: running with rules loaded (container)"
-else check "auditd: running with rules loaded" sh -c 'auditctl -l | grep -q "key=identity\|-k identity"'; fi
+else check "auditd: running with rules loaded" audit_rules_loaded; fi
 
 echo "== Accounts and passwords"
-check "login.defs: PASS_MAX_DAYS 90 or less" sh -c 'v=$(awk "/^PASS_MAX_DAYS/ {print \$2}" /etc/login.defs); [ -n "$v" ] && [ "$v" -le 90 ]'
-check "pwquality: minimum length 14 or more" sh -c 'v=$(grep -hs "^minlen" /etc/security/pwquality.conf /etc/security/pwquality.conf.d/*.conf | tail -1 | tr -dc 0-9); [ -n "$v" ] && [ "$v" -ge 14 ]'
-check "accounts: no empty password fields" sh -c '! awk -F: "(\$2 == \"\") {found=1} END {exit !found}" /etc/shadow'
-check "accounts: root is the only UID 0" sh -c '[ "$(awk -F: "\$3 == 0" /etc/passwd | cut -d: -f1)" = root ]'
+check "login.defs: PASS_MAX_DAYS 90 or less" pass_max_days_ok
+check "pwquality: minimum length 14 or more" pwquality_minlen_ok
+check "accounts: no empty password fields" no_empty_passwords
+check "accounts: root is the only UID 0" root_only_uid0
 
 echo "== Files and modules"
 check "/etc/passwd is 644" test "$(stat -c %a /etc/passwd)" = 644
-check "/etc/shadow is 640 or tighter" sh -c 'm=$(stat -c %a /etc/shadow); [ "$m" = 0 ] || [ "$m" = 640 ] || [ "$m" = 600 ]'
+check "/etc/shadow is 640 or tighter" shadow_mode_ok
 check "cramfs module is disabled" grep -qs '^install cramfs /bin/false' /etc/modprobe.d/hardening-filesystems.conf
 for p in telnet rsh rsh-client; do
   check "legacy package not installed: $p" not_installed "$p"
@@ -89,7 +102,7 @@ elif [ "$os_family" = redhat ]; then
   check "firewall: firewalld is running" firewall-cmd --state
   check "selinux: enforcing" test "$(getenforce)" = Enforcing
 else
-  check "firewall: ufw is active" sh -c 'ufw status | grep -q "Status: active"'
+  check "firewall: ufw is active" ufw_active
 fi
 
 echo
