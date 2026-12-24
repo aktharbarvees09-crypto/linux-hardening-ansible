@@ -1,0 +1,53 @@
+---
+- name: Load OS-family variables
+  ansible.builtin.include_vars:
+    file: "{{ ansible_facts['os_family'] }}.yml"
+  tags: [always]
+
+- name: Check the OS is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in ['RedHat', 'Debian']
+    fail_msg: "This role supports the RHEL family and Ubuntu/Debian, not {{ ansible_facts['os_family'] }}"
+  tags: [always]
+
+- name: Packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yml
+  tags: [ssh]
+
+- name: Sudo
+  ansible.builtin.import_tasks: sudo.yml
+  tags: [sudo]
+
+- name: Kernel and network settings
+  ansible.builtin.import_tasks: sysctl.yml
+  tags: [sysctl]
+
+- name: Audit rules
+  ansible.builtin.import_tasks: auditd.yml
+  when: hardening_auditd | bool
+  tags: [auditd]
+
+- name: Accounts and passwords
+  ansible.builtin.import_tasks: accounts.yml
+  tags: [accounts]
+
+- name: Files, permissions and kernel modules
+  ansible.builtin.import_tasks: files.yml
+  tags: [files]
+
+- name: Host firewall
+  ansible.builtin.import_tasks: firewall.yml
+  when: hardening_firewall | bool
+  tags: [firewall]
+
+- name: SELinux
+  ansible.builtin.import_tasks: selinux.yml
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - hardening_manage_selinux | bool
+  tags: [selinux]

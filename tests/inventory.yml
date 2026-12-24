@@ -1,0 +1,15 @@
+---
+# Fresh containers used by tests/run.sh. Containers have no init system, firewall or
+# SELinux, so those parts of the role are switched off; the config files are still written
+# and validated.
+all:
+  vars:
+    ansible_connection: community.docker.docker
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_become: false # already root inside the container, and sudo is not installed yet
+    hardening_manage_services: false
+    hardening_manage_selinux: false
+    hardening_sysctl_apply: false
+  hosts:
+    rocky9: {}
+    ubuntu2404: {}

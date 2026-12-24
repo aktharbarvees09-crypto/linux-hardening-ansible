@@ -1,0 +1,73 @@
+---
+# Turn off the parts that need a running init system or kernel access, for containers and CI.
+hardening_manage_services: true # start, reload and restart sshd, auditd and the firewall
+hardening_manage_selinux: true # RHEL family only
+hardening_sysctl_apply: true # load sysctl settings now, not only at next boot
+
+# SSH (written to /etc/ssh/sshd_config.d/10-hardening.conf, which wins over later files)
+hardening_ssh_permit_root_login: "no"
+hardening_ssh_password_authentication: false # make sure everyone has a key before you apply this
+hardening_ssh_max_auth_tries: 3
+hardening_ssh_login_grace_time: 30
+hardening_ssh_client_alive_interval: 300
+hardening_ssh_client_alive_count_max: 2
+hardening_ssh_allow_tcp_forwarding: false
+hardening_ssh_allow_groups: [] # for example ["sshusers"]; empty means no AllowGroups line
+hardening_ssh_banner: /etc/issue.net
+# Explicit ciphers, MACs and key exchange. On RHEL the system-wide crypto policy is the
+# supported way to set these, so they are only written on Debian-family hosts by default.
+hardening_ssh_set_crypto: "{{ ansible_facts['os_family'] == 'Debian' }}"
+
+# sudo
+hardening_sudo_logfile: /var/log/sudo.log
+hardening_sudo_timestamp_timeout: 5
+
+# Kernel and network settings (/etc/sysctl.d/90-hardening.conf).
+# Hosts that run containers or route traffic need net.ipv4.ip_forward = 1.
+hardening_sysctl:
+  net.ipv4.ip_forward: 0
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.default.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.tcp_syncookies: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.default.accept_redirects: 0
+  kernel.randomize_va_space: 2
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  fs.protected_hardlinks: 1
+  fs.protected_symlinks: 1
+  fs.suid_dumpable: 0
+
+# auditd
+hardening_auditd: true
+hardening_audit_immutable: false # "-e 2": rules cannot change until reboot
+
+# Host firewall: firewalld on RHEL, ufw on Ubuntu. Inbound is denied except these.
+hardening_firewall: true
+hardening_firewall_allowed_ports:
+  - 22/tcp
+
+# SELinux (RHEL family)
+hardening_selinux_state: enforcing
+
+# Password ageing (applies to accounts created after the change) and quality
+hardening_password_max_days: 90
+hardening_password_min_days: 1
+hardening_password_warn_age: 14
+hardening_pwquality_minlen: 14
+hardening_umask: "027"
+
+# Filesystem modules nobody should need on a server
+hardening_disabled_filesystems:
+  - cramfs
+  - freevxfs
+  - hfs
+  - hfsplus
+  - jffs2
+  - udf

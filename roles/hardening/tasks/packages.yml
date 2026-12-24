@@ -1,0 +1,19 @@
+---
+- name: Install the packages the hardening relies on
+  ansible.builtin.package:
+    name: "{{ hardening_packages + ([hardening_firewall_package] if hardening_firewall | bool else []) }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install the packages the hardening relies on (apt)
+  ansible.builtin.apt:
+    name: "{{ hardening_packages + ([hardening_firewall_package] if hardening_firewall | bool else []) }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove legacy clear-text tools
+  ansible.builtin.package:
+    name: "{{ hardening_legacy_packages }}"
+    state: absent

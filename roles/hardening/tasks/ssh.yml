@@ -1,0 +1,47 @@
+---
+- name: Make sure SSH host keys exist
+  ansible.builtin.command:
+    cmd: ssh-keygen -A
+    creates: /etc/ssh/ssh_host_ed25519_key
+
+- name: Make sure the sshd privilege-separation directory exists
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Make sure sshd_config reads the drop-in directory first
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^Include /etc/ssh/sshd_config\.d/\*\.conf'
+    line: Include /etc/ssh/sshd_config.d/*.conf
+    insertbefore: BOF
+    mode: "0600"
+  notify: Restart sshd
+
+- name: Login banner
+  ansible.builtin.copy:
+    dest: "{{ hardening_ssh_banner }}"
+    content: |
+      Authorised access only. Activity on this system is logged and monitored.
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: SSH hardening settings
+  ansible.builtin.template:
+    src: sshd_hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd
+
+- name: Check the complete sshd configuration
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -t
+  changed_when: false

@@ -1,0 +1,35 @@
+---
+- name: Ownership and permissions of the account files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /etc/passwd, group: root, mode: "0644"}
+    - {path: /etc/group, group: root, mode: "0644"}
+    - {path: /etc/shadow, group: "{{ hardening_shadow_group }}", mode: "{{ hardening_shadow_mode }}"}
+    - {path: /etc/gshadow, group: "{{ hardening_shadow_group }}", mode: "{{ hardening_shadow_mode }}"}
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Make sure /etc/modprobe.d exists
+  ansible.builtin.file:
+    path: /etc/modprobe.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Stop unused filesystem modules from loading
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/hardening-filesystems.conf
+    content: |
+      # Managed by Ansible (hardening role)
+      {% for fs in hardening_disabled_filesystems %}
+      install {{ fs }} /bin/false
+      blacklist {{ fs }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"

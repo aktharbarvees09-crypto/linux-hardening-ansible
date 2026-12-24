@@ -1,0 +1,35 @@
+---
+- name: Password ageing and default umask for new accounts
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^\\s*{{ item.key }}\\s"
+    line: "{{ item.key }}\t{{ item.value }}"
+    mode: "0644"
+  loop:
+    - {key: PASS_MAX_DAYS, value: "{{ hardening_password_max_days }}"}
+    - {key: PASS_MIN_DAYS, value: "{{ hardening_password_min_days }}"}
+    - {key: PASS_WARN_AGE, value: "{{ hardening_password_warn_age }}"}
+    - {key: UMASK, value: "{{ hardening_umask }}"}
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Make sure the pwquality drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/security/pwquality.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Password quality
+  ansible.builtin.copy:
+    dest: /etc/security/pwquality.conf.d/50-hardening.conf
+    content: |
+      # Managed by Ansible (hardening role). Length matters more than character classes.
+      minlen = {{ hardening_pwquality_minlen }}
+      dictcheck = 1
+      maxrepeat = 3
+      enforce_for_root
+    owner: root
+    group: root
+    mode: "0644"

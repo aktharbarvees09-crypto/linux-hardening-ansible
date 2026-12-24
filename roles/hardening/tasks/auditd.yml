@@ -1,0 +1,16 @@
+---
+- name: Audit rules
+  ansible.builtin.template:
+    src: audit-hardening.rules.j2
+    dest: /etc/audit/rules.d/50-hardening.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Load audit rules
+
+- name: Start auditd at boot and now
+  ansible.builtin.service:
+    name: auditd
+    enabled: true
+    state: started
+  when: hardening_manage_services | bool

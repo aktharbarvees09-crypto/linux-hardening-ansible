@@ -1,0 +1,15 @@
+---
+hardening_ssh_service: ssh
+hardening_packages:
+  - openssh-server
+  - sudo
+  - auditd
+  - libpam-pwquality
+hardening_firewall_package: ufw
+hardening_legacy_packages:
+  - telnet
+  - rsh-client
+  - talk
+  - tftp-hpa
+hardening_shadow_group: shadow
+hardening_shadow_mode: "0640"

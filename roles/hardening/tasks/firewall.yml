@@ -1,0 +1,39 @@
+---
+# The firewall daemons need a running init system and kernel netfilter access,
+# so rules are only applied when hardening_manage_services is true.
+- name: Configure firewalld (RHEL family)
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - hardening_manage_services | bool
+  block:
+    - name: Start firewalld at boot and now
+      ansible.builtin.service:
+        name: firewalld
+        enabled: true
+        state: started
+
+    - name: Allow the listed ports
+      ansible.posix.firewalld:
+        port: "{{ item }}"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop: "{{ hardening_firewall_allowed_ports }}"
+
+- name: Configure ufw (Ubuntu/Debian)
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - hardening_manage_services | bool
+  block:
+    - name: Allow the listed ports
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.split('/')[0] }}"
+        proto: "{{ item.split('/')[1] }}"
+      loop: "{{ hardening_firewall_allowed_ports }}"
+
+    - name: Deny other inbound traffic and turn ufw on
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming

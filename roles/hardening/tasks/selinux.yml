@@ -1,0 +1,16 @@
+---
+- name: Install the SELinux tools Ansible needs
+  ansible.builtin.package:
+    name: [policycoreutils, python3-libselinux]
+    state: present
+
+- name: SELinux enforcing with the targeted policy
+  ansible.posix.selinux:
+    policy: targeted
+    state: "{{ hardening_selinux_state }}"
+  register: hardening_selinux_result
+
+- name: Warn when a reboot is needed
+  ansible.builtin.debug:
+    msg: "SELinux was disabled; reboot {{ inventory_hostname }} to relabel and enforce it."
+  when: hardening_selinux_result.reboot_required | default(false)

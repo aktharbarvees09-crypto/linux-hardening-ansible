@@ -1,0 +1,18 @@
+---
+- name: Restart sshd
+  ansible.builtin.service:
+    name: "{{ hardening_ssh_service }}"
+    state: restarted
+  when: hardening_manage_services | bool
+
+- name: Load sysctl settings
+  ansible.builtin.command:
+    cmd: sysctl --system
+  changed_when: true
+  when: hardening_sysctl_apply | bool
+
+- name: Load audit rules
+  ansible.builtin.command:
+    cmd: augenrules --load
+  changed_when: true
+  when: hardening_manage_services | bool

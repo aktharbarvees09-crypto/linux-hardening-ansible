@@ -1,0 +1,33 @@
+## {{ ansible_managed }}
+## Search with: ausearch -k <key>    Report with: aureport -k
+
+# Users, groups and passwords
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+
+# Who may use sudo, and what they did with it
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d/ -p wa -k scope
+-w {{ hardening_sudo_logfile }} -p wa -k actions
+
+# SSH server configuration
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+
+# Login records
+-w /var/log/lastlog -p wa -k logins
+
+# Clock changes
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time-change
+-w /etc/localtime -p wa -k time-change
+
+# Kernel modules loaded or removed
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+{% if hardening_audit_immutable | bool %}
+
+# Lock the rules until the next reboot
+-e 2
+{% endif %}

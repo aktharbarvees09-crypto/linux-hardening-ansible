@@ -1,0 +1,13 @@
+---
+- name: Configure sudo logging and defaults
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-hardening
+    content: |
+      # Managed by Ansible (hardening role)
+      Defaults use_pty
+      Defaults logfile="{{ hardening_sudo_logfile }}"
+      Defaults timestamp_timeout={{ hardening_sudo_timestamp_timeout }}
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
